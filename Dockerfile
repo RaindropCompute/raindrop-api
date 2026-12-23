@@ -1,6 +1,6 @@
-FROM node:22.23.4-bookworm
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
+FROM node:22.24.0-bookworm
 
+RUN apt update
 RUN apt install -y ffmpeg
 
 WORKDIR /opt/api
