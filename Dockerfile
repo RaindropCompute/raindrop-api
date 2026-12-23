@@ -1,4 +1,4 @@
-FROM node:20.16
+FROM node:22.24.0-bookworm
 
 RUN apt update
 RUN apt install -y ffmpeg
