@@ -19,7 +19,8 @@ videoRouter.post(
     }),
     async (
       { title, url },
-      req
+      req,
+      auth
     ): Promise<{
       id: string;
       uploadUrl?: string;
@@ -42,9 +43,9 @@ videoRouter.post(
         }
 
         const videoId = await db.createVideo(
-          req.auth.userId,
+          auth.userId,
           title,
-          req.auth.orgId ?? req.auth.userId
+          auth.orgId ?? auth.userId
         );
 
         const originalKey = `${videoId}/original.${extention}`;
@@ -75,9 +76,9 @@ videoRouter.post(
         return { id: videoId };
       } else {
         const videoId = await db.createVideo(
-          req.auth.userId,
+          auth.userId,
           title,
-          req.auth.orgId ?? req.auth.userId
+          auth.orgId ?? auth.userId
         );
 
         return { id: videoId, uploadUrl: `/upload/${videoId}` };
@@ -90,7 +91,8 @@ videoRouter.get(
   "/",
   withValidation(
     async (
-      req
+      req,
+      auth
     ): Promise<
       {
         id: string;
@@ -102,7 +104,7 @@ videoRouter.get(
         title: string;
       }[]
     > => {
-      const videos = await db.getAllVideos(req.auth.orgId ?? req.auth.userId);
+      const videos = await db.getAllVideos(auth.orgId ?? auth.userId);
 
       return videos.map((v) => ({
         id: v.id,
@@ -123,7 +125,8 @@ videoRouter.get(
   "/:id",
   withValidation(
     async (
-      req
+      req,
+      auth
     ): Promise<{
       id: string;
       uploadTime: string;
@@ -145,7 +148,7 @@ videoRouter.get(
       } | null;
     }> => {
       const video = await db.getVideo(req.params.id);
-      if (video && video.orgId === (req.auth.orgId ?? req.auth.userId)) {
+      if (video && video.orgId === (auth.orgId ?? auth.userId)) {
         const user = await clerkClient.users.getUser(video.uploadedBy);
         return {
           id: video.id,
@@ -178,9 +181,9 @@ videoRouter.get(
 
 videoRouter.delete(
   "/:id",
-  withValidation(async (req): Promise<undefined> => {
+  withValidation(async (req, auth): Promise<undefined> => {
     const video = await db.getVideo(req.params.id);
-    if (video && video.orgId === (req.auth.orgId ?? req.auth.userId)) {
+    if (video && video.orgId === (auth.orgId ?? auth.userId)) {
       await db.deleteVideo(req.params.id);
     } else {
       throw new ApiError(404, { message: "Video does not exist" });

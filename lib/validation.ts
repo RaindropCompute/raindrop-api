@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Request, Response, RequestHandler } from "express";
-import { ExpressRequestWithAuth } from "@clerk/express";
+import { getAuth } from "@clerk/express";
 
 type JSON =
   | { [key: string]: JSON | undefined }
@@ -21,14 +21,10 @@ export class ApiError extends Error {
   }
 }
 
-type SignedInRequest = ExpressRequestWithAuth & {
-  auth: {
-    sessionId: string;
-    userId: string;
-    orgId: string | undefined;
-    orgSlug: string | undefined;
-    factorVerificationAge: [number, number] | null;
-  };
+type SignedInAuth = {
+  sessionId: string;
+  userId: string;
+  orgId: string | undefined;
 };
 
 export function withValidation<
@@ -36,10 +32,10 @@ export function withValidation<
   Body extends z.ZodTypeAny
 >(
   schema: Body,
-  handler: (body: z.infer<Body>, req: SignedInRequest) => Promise<Ret>
+  handler: (body: z.infer<Body>, req: Request, auth: SignedInAuth) => Promise<Ret>
 ): RequestHandler;
 export function withValidation<Ret extends JSON | undefined>(
-  handler: (req: SignedInRequest) => Promise<Ret>
+  handler: (req: Request, auth: SignedInAuth) => Promise<Ret>
 ): RequestHandler;
 export function withValidation<
   Ret extends JSON | undefined,
@@ -47,31 +43,35 @@ export function withValidation<
 >(
   schemaOrHandler:
     | Body
-    | ((body: z.infer<Body>, req: SignedInRequest) => Promise<Ret>),
-  maybeHandler?: (body: z.infer<Body>, req: SignedInRequest) => Promise<Ret>
+    | ((req: Request, auth: SignedInAuth) => Promise<Ret>),
+  maybeHandler?: (body: z.infer<Body>, req: Request, auth: SignedInAuth) => Promise<Ret>
 ) {
-  return async (req1: Request, res: Response) => {
-    const req = req1 as ExpressRequestWithAuth;
+  return async (req: Request, res: Response) => {
     try {
-      if (!req.auth.userId || !req.auth.sessionId) {
+      const auth = getAuth(req);
+      if (!auth.userId || !auth.sessionId) {
         res.status(401).json({ message: "Unauthorized" });
         return;
       }
 
+      // Clerk's current SDK exposes authentication via getAuth(req), not
+      // the old request.auth object. Pass only verified session identity to handlers.
+      const signedInAuth: SignedInAuth = {
+        userId: auth.userId,
+        sessionId: auth.sessionId,
+        orgId: auth.orgId ?? undefined,
+      };
       let ret: Ret;
       if (maybeHandler) {
-        const handler = maybeHandler as (
-          body: Body,
-          req: SignedInRequest
-        ) => Promise<Ret>;
         const schema = schemaOrHandler as Body;
         const body = schema.parse(req.body) as z.infer<Body>;
-        ret = await handler(body, req as SignedInRequest);
+        ret = await maybeHandler(body, req, signedInAuth);
       } else {
         const handler = schemaOrHandler as (
-          req: SignedInRequest
+          req: Request,
+          auth: SignedInAuth
         ) => Promise<Ret>;
-        ret = await handler(req as SignedInRequest);
+        ret = await handler(req, signedInAuth);
       }
 
       if (ret !== undefined) {

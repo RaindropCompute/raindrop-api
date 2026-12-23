@@ -10,7 +10,7 @@ pipeline {
           serviceAccountName: jenkins-agent
           containers:
           - name: node
-            image: node:20.16
+            image: node:22.23.4-bookworm
             tty: true
           - name: docker
             image: docker:27.2-dind
@@ -21,7 +21,7 @@ pipeline {
             securityContext:
               privileged: true
           - name: kubectl
-            image: bitnami/kubectl:1.27
+            image: cme-harbor.int.bobbygeorge.dev/library/jenkins-kubectl:1.27.16-3@sha256:832d08f833f787740dcad018ba899fdf972bfe8023f013564046253cf65edcbb
             command:
             - cat
             tty: true
@@ -48,7 +48,7 @@ pipeline {
           steps {
             container('node') {
               withVault([vaultSecrets: [[path: 'raindrop/prod/raindrop-api', secretValues: [[vaultKey: 'DATABASE_URL']]]]]) {
-                sh 'yarn --immutable'
+                sh 'corepack enable && yarn --immutable'
                 sh 'yarn prisma migrate deploy'
               }
             }
