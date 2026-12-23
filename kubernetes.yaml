@@ -61,8 +61,16 @@ spec:
         app: $PREFIX-transcoder
     spec:
       serviceAccountName: $NAMESPACE
-      nodeSelector:
-        kubernetes.io/hostname: cme-kube02.int.bobbygeorge.dev
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - cme-kube02.int.bobbygeorge.dev
+                      - cme-kube03.int.bobbygeorge.dev
       containers:
         - name: transcoder
           image: cme-harbor.int.bobbygeorge.dev/raindrop/raindrop-api:$TAG
